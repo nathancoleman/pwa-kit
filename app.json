@@ -1,0 +1,9 @@
+{
+  "Name": "Listening Club",
+  "Contact": "demo@example.com",
+  "Topics": [
+    {"id":"rounds","label":"New rounds","description":"When a new theme is ready."},
+    {"id":"deadlines","label":"Deadline reminders","description":"Before submissions or voting close."},
+    {"id":"results","label":"Results","description":"When the final rankings are in."}
+  ]
+}

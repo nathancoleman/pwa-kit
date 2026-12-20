@@ -1,0 +1,100 @@
+# PWA Kit
+
+Give visitors install instructions and let them pick which notifications reach this device. Each app owns its topic list, subscription database and VAPID keys. Nothing is selected by default. The browser asks for permission only when someone presses **Enable notifications**.
+
+<img src="docs/preferences.png" width="320" alt="Listening Club demo with deadline reminders and results selected">
+
+## Try it locally
+
+With Go 1.26.4 or newer, run from the repository root.
+
+```sh
+go run ./cmd/pwa-kit -demo
+```
+
+Open http://localhost:8080. Edit [app.json](app.json) to set the app name, your contact email and the events people can follow. Restart after edits. Use a real email before trying delivery. The demo includes a web manifest, icons and a worker. Press **How to install** for browser instructions or **Install app** when the browser offers its native prompt.
+
+Select a topic, allow notifications, then run this in another terminal using the same configuration and data directory.
+
+```sh
+go run ./cmd/pwa-kit -send results -title 'The votes are in' -body 'See the final rankings' -url /
+```
+
+Only devices that chose results should receive it. Clear all topics and press **Turn off notifications** to remove this device. On iPhone or iPad, test over HTTPS from the installed Home Screen app. Use a separate origin for each PWA.
+
+## Add to an existing PWA
+
+Keep your app's manifest, icons and start URL. Mount the Go handler below or proxy /pwa/ to the standalone server on the same origin. Serve the app over HTTPS.
+
+1. Add the push listener to your existing classic service worker, or create /sw.js containing this line. For a module worker, use a side-effect import instead. Use one handler for push and notification clicks. Retire any previous push integration first.
+
+   ```js
+   importScripts("/pwa/assets/push.js")
+   ```
+
+2. Load the component early on pages that show settings. If your app already registers its worker, omit the worker attribute. Otherwise give the path to your own root worker.
+
+   ```html
+   <script type="module" src="/pwa/assets/kit.js"></script>
+   <pwa-settings worker="/sw.js"></pwa-settings>
+   ```
+
+3. Customize the component with CSS and listen for successful changes with the bubbling pwa-saved event. Its detail.topics contains the selected IDs.
+
+   ```css
+   pwa-settings {
+     --pwa-accent: #4338ca;
+     --pwa-button-text: white;
+     --pwa-surface: white;
+     --pwa-text: #17172b;
+   }
+   ```
+
+### Standalone server for any stack
+
+Build once with `go build ./cmd/pwa-kit`. Run one instance per app. Copy app.json and choose permanent IDs for your topics. Use lowercase letters, numbers, underscores and hyphens, starting with a letter or number. Keep IDs stable when editing labels. Reusing a retired ID could reactivate old choices.
+
+```sh
+./pwa-kit -config app.json -data data -listen 127.0.0.1:8080
+```
+
+Forward /pwa/ including its prefix. The server creates data/keys.json and data/push.db on first start. Keep these files private, persistent and backed up. Use the same flags with -send in your app's scheduled jobs or backend. The standalone server supports anonymous topic broadcasts. There is no public HTTP send endpoint.
+
+### Embedded Go backend with per-account sends
+
+Configure private GitHub access in development and CI. Include github.com/nathancoleman/* in GOPRIVATE, then run `go get github.com/nathancoleman/pwa-kit@main`. Import the package as pwakit. Generate a key pair once with the standalone server or with webpush.GenerateVAPIDKeys() from github.com/SherClockHolmes/webpush-go, which returns private key, public key and error. Supply the same pair on every restart.
+
+```go
+kit, err := pwakit.Open("data/push.db", pwakit.Config{
+    Name: "Listening Club",
+    Contact: "owner@example.org",
+    PublicKey: os.Getenv("VAPID_PUBLIC_KEY"),
+    PrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),
+    Topics: []pwakit.Topic{
+        {ID: "deadlines", Label: "Deadlines", Description: "Before voting closes."},
+        {ID: "results", Label: "Results", Description: "When rankings are ready."},
+    },
+    UserID: sessionUserID,
+})
+if err != nil { log.Fatal(err) }
+defer kit.Close()
+mux.Handle("/pwa/", kit)
+```
+
+Implement sessionUserID as `func(*http.Request) string` using the authenticated session. Return an empty string to deny access. Omit the callback for anonymous use. On shared devices, call and await disconnectDevice exported by /pwa/assets/kit.js before ending the session or switching users. A device belongs to one account at a time. Signing out alone does not revoke a subscription.
+
+```go
+result, err := kit.SendTo(ctx, userID, "deadlines", pwakit.Message{
+    Title: "Voting closes soon", Body: "Two hours left", URL: "/vote",
+})
+```
+
+Call kit.Broadcast(ctx, topic, message) for public updates. Use SendTo for private events after checking app-level access. Each call filters by the saved topic choices. Topic selection alone grants no authorization. Keep sensitive information off lock screens.
+
+## Operations and limits
+
+- Keep /pwa/ same-origin with no cross-origin access. Apply your app's request limits and session middleware. Avoid logging subscription bodies. Use a private data directory outside the web root.
+- Delivery supports fcm.googleapis.com, updates.push.services.mozilla.com and web.push.apple.com. Other push providers are rejected. Existing subscriptions tied to another provider's VAPID key need to be unsubscribed before enrolling again.
+- Sends run sequentially. Run them in a background job for small audiences. Check the error and the Accepted, Expired and Failed counts. Accepted means the push service took the message. A 404 or 410 removes the stale subscription. There is no retry queue. Links must be local paths.
+- Browser support varies. See [native install prompts](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeinstallprompt_event) and [Web Push subscription](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe).
+- Run `go test ./...` and `go vet ./...`. Tests use a fake push transport. Confirm real delivery and click navigation with a test device before rollout.

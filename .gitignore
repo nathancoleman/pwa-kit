@@ -1,0 +1,5 @@
+/data/
+/pwa-kit
+.env
+*.db*
+.DS_Store
