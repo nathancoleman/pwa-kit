@@ -22,6 +22,12 @@ go run ./cmd/pwa-kit -send results -title 'The votes are in' -body 'See the fina
 
 Only devices that chose results should receive it. Clear all topics and press **Turn off notifications** to remove this device. On iPhone or iPad, test over HTTPS from the installed Home Screen app. Use a separate origin for each PWA.
 
+### Preview on a phone over Wi-Fi
+
+Run the demo with `-listen 192.168.1.16:18932`, substituting your computer’s current Wi-Fi address. Open that address over HTTP from a phone on the same trusted network. Anyone on the network who can reach the port can access the demo. Stop it when finished.
+
+On insecure HTTP the demo uses the optional preview-on-http attribute. Selections stay in browser storage without requesting permission or registering a subscription. Use HTTPS to test installation and real push.
+
 ## Add to an existing PWA
 
 Keep your app's manifest, icons and start URL. Mount the Go handler below or proxy /pwa/ to the standalone server on the same origin. Serve the app over HTTPS.

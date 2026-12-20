@@ -105,6 +105,12 @@ class PwaSettings extends HTMLElement {
     return Array.from(this.field.querySelectorAll(":checked"), (i) => i.value);
   }
   refresh() {
+    this.status.textContent = "";
+    if (this.preview) {
+      this.save.textContent = "Save preview choices";
+      this.save.disabled = false;
+      return;
+    }
     const any = this.selected.length > 0;
     this.save.textContent = any
       ? this.sub
@@ -114,44 +120,58 @@ class PwaSettings extends HTMLElement {
         ? "Turn off notifications"
         : "Select a topic";
     this.save.disabled = !any && !this.sub;
-    this.status.textContent = "";
   }
   async load() {
     try {
       const config = await request("config");
       this.shadowRoot.querySelector("#name").textContent = config.name;
       this.key = config.publicKey;
-      const worker = this.getAttribute("worker");
-      if (worker && navigator.serviceWorker)
-        await navigator.serviceWorker.register(worker);
-      if ((ios && !installed) || embedded)
-        return this.unavailable(
-          "Install the app and open it from your home screen to enable alerts.",
-        );
-      if (
-        !window.isSecureContext ||
-        !navigator.serviceWorker ||
-        !window.PushManager ||
-        !window.Notification
-      )
-        return this.unavailable(
-          "Web Push needs HTTPS and a supported browser.",
-        );
-      if (Notification.permission === "denied") return this.blocked();
-      this.reg = await Promise.race([
-        navigator.serviceWorker.ready,
-        new Promise((_, reject) =>
-          setTimeout(
-            () =>
-              reject(Error("No active service worker. Reload to try again.")),
-            10000,
+      this.preview =
+        !window.isSecureContext && this.hasAttribute("preview-on-http");
+      let saved = [];
+      if (this.preview) {
+        this.shadowRoot.querySelector("#title + p").textContent =
+          "Preview only. Choices stay in this browser. Real push notifications require HTTPS.";
+        this.storageKey = "pwa-preview:" + config.name;
+        const value = JSON.parse(localStorage.getItem(this.storageKey) || "[]");
+        if (Array.isArray(value)) saved = value;
+      } else {
+        if (!window.isSecureContext)
+          return this.unavailable(
+            "Open this app over HTTPS to enable notifications.",
+          );
+        const worker = this.getAttribute("worker");
+        if (worker && navigator.serviceWorker)
+          await navigator.serviceWorker.register(worker);
+        if ((ios && !installed) || embedded)
+          return this.unavailable(
+            "Install the app and open it from your home screen to enable alerts.",
+          );
+        if (
+          !window.isSecureContext ||
+          !navigator.serviceWorker ||
+          !window.PushManager ||
+          !window.Notification
+        )
+          return this.unavailable(
+            "Web Push needs HTTPS and a supported browser.",
+          );
+        if (window.Notification?.permission === "denied") return this.blocked();
+        this.reg = await Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise((_, reject) =>
+            setTimeout(
+              () =>
+                reject(Error("No active service worker. Reload to try again.")),
+              10000,
+            ),
           ),
-        ),
-      ]);
-      this.sub = await this.reg.pushManager.getSubscription();
-      const saved = this.sub
-        ? await request("device", { subscription: this.sub })
-        : [];
+        ]);
+        this.sub = await this.reg.pushManager.getSubscription();
+        saved = this.sub
+          ? await request("device", { subscription: this.sub })
+          : [];
+      }
       for (const topic of config.topics) {
         const label = document.createElement("label"),
           span = document.createElement("span"),
@@ -189,6 +209,13 @@ class PwaSettings extends HTMLElement {
     this.save.disabled = this.field.disabled = true;
     this.status.textContent = "Saving…";
     try {
+      if (this.preview) {
+        localStorage.setItem(this.storageKey, JSON.stringify(topics));
+        this.refresh();
+        this.status.textContent =
+          "Preview saved in this browser. No alerts will be sent.";
+        return;
+      }
       if (topics.length && !this.sub) {
         this.sub = await this.reg.pushManager.subscribe({
           userVisibleOnly: true,
@@ -208,7 +235,7 @@ class PwaSettings extends HTMLElement {
         new CustomEvent("pwa-saved", { detail: { topics }, bubbles: true }),
       );
     } catch (e) {
-      if (Notification.permission === "denied") return this.blocked();
+      if (window.Notification?.permission === "denied") return this.blocked();
       this.refresh();
       this.status.textContent =
         e.name === "NotAllowedError"

@@ -117,4 +117,4 @@ pwa-settings{box-shadow:0 16px 42px #12352b0d;border-radius:22px}
 </style>
 <script type="module" src="/pwa/assets/kit.js"></script>
 <main><header><img src="/192.png" width="36" height="36" alt="">PWA Kit<small>LIVE DEMO</small></header>
-<pwa-settings worker="/sw.js"></pwa-settings></main></html>`
+<pwa-settings preview-on-http worker="/sw.js"></pwa-settings></main></html>`
