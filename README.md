@@ -56,6 +56,30 @@ Keep your app's manifest, icons and start URL. Mount the Go handler below or pro
    }
    ```
 
+### Install walkthrough and launch images
+
+Load kit.js on the page where visitors install the app. The component uses the native install prompt when available. Otherwise **How to install** expands a numbered walkthrough with illustrated toolbar buttons, menu items and confirmation controls. The illustrations are examples. Use the browser’s own controls to install.
+
+Put the manifest link in the document head before kit.js. Keep your existing manifest and set its name, start URL, standalone display mode, background color and icons. For example, include these fields.
+
+```json
+{
+  "name": "Listening Club",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#136752",
+  "theme_color": "#136752",
+  "icons": [
+    {"src": "/192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}
+```
+
+Android uses the manifest directly. On iPhone and iPad, kit.js reads the manifest and centers the largest usable same-origin general-purpose icon on the background color. It generates portrait and landscape PNGs at the screen’s pixel dimensions and adds apple-touch-startup-image links to the head. Existing startup links take precedence. Existing apple-touch-icon links are preserved. Allow the manifest fetch and data images in your content security policy if you use one.
+
+In the demo, press **Preview launch screen** to see the generated artwork. For a device test, open the HTTPS site in Safari, add it to the Home Screen, close it completely and launch from its icon. Test both orientations. A cached installation may need to be removed and added again after branding changes. Split-screen iPad sizes are not generated separately.
+
 ### Standalone server for any stack
 
 Build once with `go build ./cmd/pwa-kit`. Run one instance per app. Copy app.json and choose permanent IDs for your topics. Use lowercase letters, numbers, underscores and hyphens, starting with a letter or number. Keep IDs stable when editing labels. Reusing a retired ID could reactivate old choices.

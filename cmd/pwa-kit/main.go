@@ -68,7 +68,7 @@ func main() {
 		})
 		mux.HandleFunc("GET /manifest.webmanifest", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/manifest+json")
-			json.NewEncoder(w).Encode(map[string]any{"name": c.Name, "start_url": "/", "display": "standalone", "theme_color": "#136752", "icons": []map[string]string{
+			json.NewEncoder(w).Encode(map[string]any{"name": c.Name, "start_url": "/", "display": "standalone", "theme_color": "#136752", "background_color": "#136752", "icons": []map[string]string{
 				{"src": "/192.png", "sizes": "192x192", "type": "image/png"}, {"src": "/512.png", "sizes": "512x512", "type": "image/png"}}})
 		})
 		for _, size := range []int{192, 512} {
@@ -114,7 +114,24 @@ main{max-width:420px;margin:6vh auto;padding:0 18px}
 header{display:flex;align-items:center;gap:10px;margin:0 0 20px;font-weight:700}
 img{border-radius:10px}small{margin-left:auto;letter-spacing:.1em;font-size:.68rem}
 pwa-settings{box-shadow:0 16px 42px #12352b0d;border-radius:22px}
+#preview,dialog button{cursor:pointer;font:inherit;font-weight:600;border:0;background:none;color:#136752;display:block;margin:12px auto;padding:12px}
+dialog{padding:0;background:#136752;border:none;height:100dvh;width:100vw;max-width:none;max-height:none}
+dialog::backdrop{background:#136752}
+dialog img{width:100%;height:100%;object-fit:contain;border-radius:0}
+dialog button{position:absolute;right:16px;top:env(safe-area-inset-top,0px);background:white;border-radius:24px;padding:8px 16px}
 </style>
 <script type="module" src="/pwa/assets/kit.js"></script>
 <main><header><img src="/192.png" width="36" height="36" alt="">PWA Kit<small>LIVE DEMO</small></header>
-<pwa-settings preview-on-http worker="/sw.js"></pwa-settings></main></html>`
+<pwa-settings preview-on-http worker="/sw.js"></pwa-settings><button id="preview">Preview launch screen</button></main>
+<dialog aria-label="Launch screen preview"><img alt="App launch screen"><form method="dialog"><button>Close</button></form></dialog>
+<script type="module">
+import {splash} from "/pwa/assets/launch.js"
+const dialog=document.querySelector("dialog")
+const preview=document.querySelector("#preview")
+preview.onclick=async()=>{
+ try {
+ dialog.querySelector("img").src=await splash(screen.width>screen.height)
+ dialog.showModal()
+ }catch {preview.textContent="Preview unavailable. Tap to retry."}
+}
+</script></html>`

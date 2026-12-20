@@ -1,3 +1,4 @@
+import { guideHTML } from "./guide.js";
 let promptEvent,
   installed =
     navigator.standalone || matchMedia("(display-mode: standalone)").matches;
@@ -15,6 +16,11 @@ const ios =
   /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const embedded = /FBAN|FBAV|Instagram|; wv\)|TikTok/i.test(navigator.userAgent);
+
+if (ios && !installed)
+  import("./launch.js")
+    .then((m) => m.appleLaunch())
+    .catch((e) => console.warn("PWA launch image", e));
 
 async function request(path, body) {
   const response = await fetch(
@@ -55,7 +61,7 @@ class PwaSettings extends HTMLElement {
  label span{flex:1}input{accent-color:var(--accent);width:1.3rem;height:1.3rem}
  [role=status]:not(:empty){margin-top:1em}
  </style>
- <section><div id="setup"><h2 id="name">Install app</h2><button id="install">Install app</button><p id="guide" hidden></p></div>
+ <section><div id="setup"><h2 id="name">Install app</h2><button id="install" aria-controls="guide" aria-expanded="false">Install app</button><div id="guide" hidden></div></div>
  <h2 id="title">Notifications</h2><p>Choose what you want to hear about on this device.</p>
  <form><fieldset aria-labelledby="title" disabled></fieldset><button disabled id="save">Loading…</button></form>
  <p role="status"></p></section>`;
@@ -68,6 +74,7 @@ class PwaSettings extends HTMLElement {
       get("#setup").hidden = !!installed;
       this.install.textContent = promptEvent ? "Install app" : "How to install";
       get("#guide").hidden = true;
+      this.install.setAttribute("aria-expanded", "false");
     };
     this.install.onclick = async () => {
       if (promptEvent) {
@@ -78,14 +85,12 @@ class PwaSettings extends HTMLElement {
         return;
       }
       const guide = get("#guide");
-      guide.textContent = embedded
-        ? "Open this page in Safari or Chrome using the browser menu, then tap Install app."
-        : ios
-          ? "In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, tap Add, and open the new icon."
-          : /Android/.test(navigator.userAgent)
-            ? "In Chrome, tap ⋮ and choose Install app or Add to Home screen."
-            : "Look for Install in the address bar or browser menu. In Safari on Mac, choose File → Add to Dock.";
+      if (!guide.childElementCount) guide.innerHTML = guideHTML(ios, embedded);
       guide.hidden = !guide.hidden;
+      this.install.setAttribute("aria-expanded", String(!guide.hidden));
+      this.install.textContent = guide.hidden
+        ? "How to install"
+        : "Hide install steps";
     };
     get("form").onsubmit = (e) => {
       e.preventDefault();

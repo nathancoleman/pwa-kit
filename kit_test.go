@@ -87,7 +87,7 @@ func TestPreferences(t *testing.T) {
 	if _, err = k.Broadcast(ctx, "a", Message{Title: "bad", URL: "//example.org"}); err == nil {
 		t.Fatal("external redirect")
 	}
-	for _, path := range []string{"config", "assets/kit.js", "assets/push.js"} {
+	for _, path := range []string{"config", "assets/kit.js", "assets/guide.js", "assets/launch.js", "assets/push.js"} {
 		w := httptest.NewRecorder()
 		k.ServeHTTP(w, httptest.NewRequest("GET", "/pwa/"+path, nil))
 		b, _ := io.ReadAll(w.Body)
