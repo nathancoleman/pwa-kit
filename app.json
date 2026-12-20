@@ -1,5 +1,6 @@
 {
   "Name": "Listening Club",
+  "Install": {"Background":"#c7bcff","Theme":"#fff9ee"},
   "Contact": "demo@example.com",
   "Topics": [
     {"id":"rounds","label":"New rounds","description":"When a new theme is ready."},

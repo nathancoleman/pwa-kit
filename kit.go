@@ -29,6 +29,7 @@ type Topic struct {
 	Description string `json:"description"`
 }
 type Config struct {
+	Install                        *Install
 	Name                           string
 	Topics                         []Topic
 	Contact, PublicKey, PrivateKey string
@@ -66,6 +67,11 @@ func Open(path string, c Config) (*Kit, error) {
 			return nil, fmt.Errorf("invalid or duplicate topic %q", t.ID)
 		}
 		k.allowed[t.ID] = true
+	}
+	if c.Install != nil {
+		if err := c.Install.register(mux, c.Name); err != nil {
+			return nil, err
+		}
 	}
 	db, err := sql.Open("sqlite", path)
 	if err != nil {

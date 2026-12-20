@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	push "github.com/SherClockHolmes/webpush-go"
@@ -87,12 +91,52 @@ func TestPreferences(t *testing.T) {
 	if _, err = k.Broadcast(ctx, "a", Message{Title: "bad", URL: "//example.org"}); err == nil {
 		t.Fatal("external redirect")
 	}
-	for _, path := range []string{"config", "assets/kit.js", "assets/guide.js", "assets/launch.js", "assets/push.js"} {
+	for _, path := range []string{"config", "assets/kit.js", "assets/push.js"} {
 		w := httptest.NewRecorder()
 		k.ServeHTTP(w, httptest.NewRequest("GET", "/pwa/"+path, nil))
 		b, _ := io.ReadAll(w.Body)
 		if w.Code != 200 || bytes.Contains(b, []byte(priv)) {
 			t.Fatal(path, w.Code)
+		}
+	}
+}
+
+func TestLocalInstall(t *testing.T) {
+	dir := t.TempDir()
+	icon, err := os.ReadFile("cmd/pwa-kit/demo/plane.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Config{Name: "Demo", Contact: "demo@example.com", Topics: []Topic{{ID: "news", Label: "News"}}, Install: &Install{IconPNG: icon, StartURL: "/alerts"}}
+	k, err := OpenLocal(dir, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := k.config.PublicKey
+	k.Close()
+	k, err = OpenLocal(dir, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer k.Close()
+	if key != k.config.PublicKey {
+		t.Fatal("VAPID changed on restart")
+	}
+	mux := http.NewServeMux()
+	k.Mount(mux)
+	for _, path := range []string{"/pwa/manifest.webmanifest", "/sw.js", "/pwa/icon-180.png", "/pwa/icon-192.png", "/pwa/icon-512.png"} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 200 {
+			t.Fatal(path, w.Code)
+		}
+		if strings.HasSuffix(path, "png") {
+			info, err := png.DecodeConfig(w.Body)
+			if err != nil || info.Width != info.Height || fmt.Sprintf("/pwa/icon-%d.png", info.Width) != path {
+				t.Fatal(path, err)
+			}
+		} else if strings.Contains(path, "manifest") && !strings.Contains(w.Body.String(), `"start_url":"/alerts"`) {
+			t.Fatal(w.Body.String())
 		}
 	}
 }

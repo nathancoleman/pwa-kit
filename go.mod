@@ -4,6 +4,7 @@ go 1.26.4
 
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0
+	golang.org/x/image v0.49.0
 	modernc.org/sqlite v1.63.0
 )
 

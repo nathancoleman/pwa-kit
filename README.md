@@ -28,6 +28,31 @@ Run the demo with `-listen 192.168.1.16:18932`, substituting your computer’s c
 
 On insecure HTTP the demo uses the optional preview-on-http attribute. Selections stay in browser storage without requesting permission or registering a subscription. Use HTTPS to test installation and real push.
 
+## Start a new app
+
+Each app can run the SDK in its own Go process. Supply a square PNG (512–4096 pixels), app name, contact, and topics. Keep the data directory on a private persistent disk. OpenLocal creates the keys on first startup. Mount serves the manifest, icons, browser assets, subscription API and a push-only root worker. App-specific offline caching is still up to your app.
+
+```go
+kit, err := pwakit.OpenLocal("data/pwa", pwakit.Config{
+    Name: "Listening Club", Contact: "owner@example.org",
+    Install: &pwakit.Install{IconPNG: iconBytes, Background: "#c7bcff", StartURL: "/"},
+    Topics: []pwakit.Topic{{ID:"results", Label:"Results"}},
+    UserID: sessionUserID,
+})
+if err != nil { log.Fatal(err) }
+defer kit.Close()
+kit.Mount(mux)
+```
+
+```html
+<link rel="manifest" href="/pwa/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/pwa/icon-180.png">
+<script type="module" src="/pwa/assets/kit.js"></script>
+<pwa-settings worker="/sw.js"></pwa-settings>
+```
+
+For the standalone server, add an Icon field in app.json with the PNG path relative to that file, and forward /sw.js as well as /pwa/. Use install-only on the component for a pre-sign-in walkthrough. Supply your own illustration with slot="art" and style the header with --pwa-hero, --pwa-heading and --pwa-font. Demo artwork stays in the demo. To deliver actual alerts, call SendTo or Broadcast when an event occurs.
+
 ## Add to an existing PWA
 
 Keep your app's manifest, icons and start URL. Mount the Go handler below or proxy /pwa/ to the standalone server on the same origin. Serve the app over HTTPS.
@@ -67,8 +92,8 @@ Put the manifest link in the document head before kit.js. Keep your existing man
   "name": "Listening Club",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#136752",
-  "theme_color": "#136752",
+  "background_color": "#c7bcff",
+  "theme_color": "#c7bcff",
   "icons": [
     {"src": "/192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "/512.png", "sizes": "512x512", "type": "image/png"}
