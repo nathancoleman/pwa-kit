@@ -3,3 +3,8 @@
 .env
 *.db*
 .DS_Store
+
+# Keep generated keys private even with a custom data directory.
+keys.json
+.env.*
+!.env.example

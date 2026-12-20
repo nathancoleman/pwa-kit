@@ -1,20 +1,31 @@
 # PWA Kit
 
-Give visitors install instructions and let them pick which notifications reach this device. Each app owns its topic list, subscription database and VAPID keys. Nothing is selected by default. The browser asks for permission only when someone presses **Enable notifications**.
+Add an illustrated install walkthrough and opt-in Web Push to a progressive web app. Users choose which topics reach each device. Your app decides when to send a notification.
 
-<img src="docs/preferences.png" width="320" alt="Listening Club demo with deadline reminders and results selected">
+PWA Kit ships as a **Go SDK** with a framework-free **JavaScript component**. Other stacks can run the included server alongside their app. Each deployment owns its SQLite database and VAPID keys.
+
+<p>
+  <img src="docs/preferences.png" width="46%" align="top" alt="PWA Kit’s yellow paper plane above the Listening Club notification settings. Deadline reminders and results are enabled.">
+  <img src="docs/install.png" width="46%" align="top" alt="Three illustrated Safari steps showing Share, Add to Home Screen, and Open as Web App.">
+</p>
+
+The Listening Club demo uses a custom illustration and theme. Bring your own icon and colors, or keep your existing manifest and service worker.
+
+[New app](#start-a-new-app) · [Existing PWA](#add-to-an-existing-pwa) · [Standalone server](#standalone-server-for-any-stack) · [Account-specific alerts](#embedded-go-backend-with-per-account-sends)
 
 ## Try it locally
 
-With Go 1.26.4 or newer, run from the repository root.
+With Go 1.26.4 or newer, run the demo from a fresh clone.
 
 ```sh
+git clone https://github.com/nathancoleman/pwa-kit.git
+cd pwa-kit
 go run ./cmd/pwa-kit -demo
 ```
 
-Open http://localhost:8080. Edit [app.json](app.json) to set the app name, your contact email and the events people can follow. Restart after edits. Use a real email before trying delivery. The demo includes a web manifest, icons and a worker. Press **How to install** for browser instructions or **Install app** when the browser offers its native prompt.
+Open [localhost:8080](http://localhost:8080). Try **How to install** or the browser’s native **Install app** prompt. **Preview launch screen** shows the artwork generated from the manifest. Nothing is selected by default. The browser asks for permission when you press **Enable notifications**.
 
-Select a topic, allow notifications, then run this in another terminal using the same configuration and data directory.
+To test live delivery, set `Contact` in [app.json](app.json) to your email address, restart the demo, and opt in to **Results**. From a second terminal in the same directory, run
 
 ```sh
 go run ./cmd/pwa-kit -send results -title 'The votes are in' -body 'See the final rankings' -url /
@@ -24,15 +35,26 @@ Only devices that chose results should receive it. Clear all topics and press **
 
 ### Preview on a phone over Wi-Fi
 
-Run the demo with `-listen 192.168.1.16:18932`, substituting your computer’s current Wi-Fi address. Open that address over HTTP from a phone on the same trusted network. Anyone on the network who can reach the port can access the demo. Stop it when finished.
+Run `go run ./cmd/pwa-kit -demo -listen <LAN-IP>:8080` after replacing `<LAN-IP>` with your computer’s Wi-Fi address. Open that address over HTTP from a phone on the same trusted network. Anyone on the network who can reach the port can access the demo. Stop it when finished.
 
 On insecure HTTP the demo uses the optional preview-on-http attribute. Selections stay in browser storage without requesting permission or registering a subscription. Use HTTPS to test installation and real push.
 
 ## Start a new app
 
-Each app can run the SDK in its own Go process. Supply a square PNG (512–4096 pixels), app name, contact, and topics. Keep the data directory on a private persistent disk. OpenLocal creates the keys on first startup. Mount serves the manifest, icons, browser assets, subscription API and a push-only root worker. App-specific offline caching is still up to your app.
+Install the module in your Go project.
+
+```sh
+go get github.com/nathancoleman/pwa-kit@latest
+```
+
+Import it as `pwakit "github.com/nathancoleman/pwa-kit"`. Supply a square PNG (512–4096 pixels), app name, contact, and topics. Keep the data directory on a private persistent disk. OpenLocal creates the keys on first startup. Mount serves the manifest, icons, browser assets, subscription API and a push-only root worker. App-specific offline caching is still up to your app.
+
+In your server setup, use your existing `*http.ServeMux` and a function that returns the signed-in user’s stable ID. Omit `UserID` for anonymous broadcasts.
 
 ```go
+iconBytes, err := os.ReadFile("icon.png")
+if err != nil { log.Fatal(err) }
+
 kit, err := pwakit.OpenLocal("data/pwa", pwakit.Config{
     Name: "Listening Club", Contact: "owner@example.org",
     Install: &pwakit.Install{IconPNG: iconBytes, Background: "#c7bcff", StartURL: "/"},
@@ -43,6 +65,8 @@ if err != nil { log.Fatal(err) }
 defer kit.Close()
 kit.Mount(mux)
 ```
+
+Add the links and script to the page head. Place the settings element where users manage notifications.
 
 ```html
 <link rel="manifest" href="/pwa/manifest.webmanifest">
@@ -107,7 +131,7 @@ In the demo, press **Preview launch screen** to see the generated artwork. For a
 
 ### Standalone server for any stack
 
-Build once with `go build ./cmd/pwa-kit`. Run one instance per app. Copy app.json and choose permanent IDs for your topics. Use lowercase letters, numbers, underscores and hyphens, starting with a letter or number. Keep IDs stable when editing labels. Reusing a retired ID could reactivate old choices.
+Build once with `go build ./cmd/pwa-kit`. Run one instance per app. Set `Contact` in your copy of app.json to a real email address and choose permanent IDs for your topics. Use lowercase letters, numbers, underscores and hyphens, starting with a letter or number. Keep IDs stable when editing labels. Reusing a retired ID could reactivate old choices.
 
 ```sh
 ./pwa-kit -config app.json -data data -listen 127.0.0.1:8080
@@ -117,7 +141,7 @@ Forward /pwa/ including its prefix. The server creates data/keys.json and data/p
 
 ### Embedded Go backend with per-account sends
 
-Configure private GitHub access in development and CI. Include github.com/nathancoleman/* in GOPRIVATE, then run `go get github.com/nathancoleman/pwa-kit@main`. Import the package as pwakit. Generate a key pair once with the standalone server or with webpush.GenerateVAPIDKeys() from github.com/SherClockHolmes/webpush-go, which returns private key, public key and error. Supply the same pair on every restart.
+Use `OpenLocal` for automatic key management. To reuse existing VAPID keys, pass them to `Open` and supply the same pair on every restart. This example uses the app’s existing manifest and service worker.
 
 ```go
 kit, err := pwakit.Open("data/push.db", pwakit.Config{
@@ -152,4 +176,13 @@ Call kit.Broadcast(ctx, topic, message) for public updates. Use SendTo for priva
 - Delivery supports fcm.googleapis.com, updates.push.services.mozilla.com and web.push.apple.com. Other push providers are rejected. Existing subscriptions tied to another provider's VAPID key need to be unsubscribed before enrolling again.
 - Sends run sequentially. Run them in a background job for small audiences. Check the error and the Accepted, Expired and Failed counts. Accepted means the push service took the message. A 404 or 410 removes the stale subscription. There is no retry queue. Links must be local paths.
 - Browser support varies. See [native install prompts](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeinstallprompt_event) and [Web Push subscription](https://developer.mozilla.org/en-US/docs/Web/API/PushManager/subscribe).
-- Run `go test ./...` and `go vet ./...`. Tests use a fake push transport. Confirm real delivery and click navigation with a test device before rollout.
+
+## Contributing
+
+Small, focused pull requests are welcome. Run `go test -race ./...` and `go vet ./...` before submitting. For changes to the browser flow, include the browser, device, and a screenshot. Tests use a fake push transport. Confirm real delivery and click navigation with a test device before rollout.
+
+Keep subscription URLs, device keys, session cookies, and database files out of bug reports.
+
+## License
+
+PWA Kit is available under the [MIT License](LICENSE).

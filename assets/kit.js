@@ -271,12 +271,24 @@ class PwaSettings extends HTMLElement {
  [hidden]{display:none!important}p,small{display:block;opacity:.78;font-size:.9em;margin-top:.3em}
  fieldset{border:none;margin:0;padding:0;min-width:0}
  label{display:flex;align-items:center;gap:1em;padding:1em 0;border-bottom:1px solid #8883;cursor:pointer}
- label span{flex:1}input{appearance:none;cursor:pointer;border:1.5px solid currentColor;color:inherit;border-radius:24px;width:44px;padding:3px;flex:none;margin:0}
- input:before{display:block;content:"";border-radius:100%;background:currentColor;width:18px;height:18px}
- input:checked{background:var(--pwa-switch,var(--accent));border-color:transparent}
- input:checked:before{transform:translateX(17px);background:var(--pwa-button-text,white)}
- @media(prefers-reduced-motion:no-preference){input:before{transition:transform .15s}}
- @media(forced-colors:active){input{appearance:auto}}
+ label>span:first-child{flex:1;min-width:0}
+ .switch{position:relative;flex:0 0 50px;height:44px;display:grid;align-items:center}
+ .switch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+ .track{display:flex;align-items:center;box-sizing:border-box;width:50px;height:30px;padding:3px;border-radius:24px;
+   border:var(--pwa-switch-border,1px solid #8889);background:var(--pwa-switch-off,#8884);pointer-events:none}
+ .thumb{display:grid;place-items:center;box-sizing:border-box;height:100%;aspect-ratio:1;border-radius:50%;
+   background:var(--pwa-thumb,white);border:var(--pwa-switch-border,none);box-shadow:0 1px 3px #1113}
+ .thumb:before{content:"";width:9px;height:5px;border:solid #201936;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg);opacity:0}
+ input:checked+.track{background:var(--pwa-switch,var(--accent));border:var(--pwa-switch-border,1px solid transparent)}
+ input:checked+.track .thumb{transform:translateX(20px)}
+ input:checked+.track .thumb:before{opacity:1}
+ input:focus-visible+.track{outline:3px solid var(--accent);outline-offset:3px}
+ input:disabled+.track{opacity:.6}
+ @media(prefers-reduced-motion:no-preference){
+   .track{transition:background-color .16s}
+   .thumb{transition:transform .16s ease-out}
+ }
+ @media(forced-colors:active){.track{display:none}.switch input{opacity:1;width:24px;margin:auto}}
 
  [role=status]:not(:empty){margin-top:1em}
 `;
@@ -424,7 +436,12 @@ class PwaSettings extends HTMLElement {
         box.value = topic.id;
         box.checked = saved.includes(topic.id);
         span.append(title, desc);
-        label.append(span, box);
+        const toggle = document.createElement("span");
+        toggle.className = "switch";
+        toggle.innerHTML =
+          '<span aria-hidden="true" class="track"><span class="thumb"></span></span>';
+        toggle.prepend(box);
+        label.append(span, toggle);
         this.field.append(label);
       }
       this.field.disabled = false;
