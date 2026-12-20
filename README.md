@@ -105,6 +105,12 @@ Keep your app's manifest, icons and start URL. Mount the Go handler below or pro
    }
    ```
 
+### Pull to refresh
+
+Load `/pwa/assets/kit.js` as a module on each page that should support refresh. No settings element is required. In a Home Screen app on iPhone or iPad, pull down from the top of the page until “Release to refresh” appears. Releasing reloads the current URL. Pulling back cancels.
+
+Browsers do not expose a native refresh capability check. The kit defaults to touch devices in standalone, fullscreen and minimal-ui modes, leaving Android Chromium and regular browser tabs to handle their own gestures. Set `data-pwa-refresh="on"` or `data-pwa-refresh="off"` on `<html>` to override this choice. Add `data-pwa-no-refresh` to a custom gesture area to exclude it. Nested scrolling panes, text inputs, dialogs and drag surfaces with `touch-action: none` are already excluded.
+
 ### Install walkthrough and launch images
 
 Load kit.js on the page where visitors install the app. The component uses the native install prompt when available. Otherwise **How to install** expands a numbered walkthrough with illustrated toolbar buttons, menu items and confirmation controls. The illustrations are examples. Use the browser’s own controls to install.

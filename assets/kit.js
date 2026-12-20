@@ -223,6 +223,107 @@ const embedded = /FBAN|FBAV|Instagram|; wv\)|TikTok/i.test(navigator.userAgent);
 if (ios && !installed)
   appleLaunch().catch((e) => console.warn("PWA launch image", e));
 
+// There is no feature query for native pull-to-refresh. Leave browser tabs
+// and Android Chrome's standalone gesture alone unless the host opts in.
+const refreshMode = document.documentElement.dataset.pwaRefresh;
+const appWindow =
+  installed ||
+  matchMedia("(display-mode: fullscreen), (display-mode: minimal-ui)").matches;
+const androidChrome =
+  /Android.*Chrome\//.test(navigator.userAgent) && !embedded;
+if (
+  refreshMode === "on" ||
+  (refreshMode !== "off" &&
+    appWindow &&
+    !androidChrome &&
+    navigator.maxTouchPoints)
+)
+  enablePullToRefresh();
+
+function enablePullToRefresh() {
+  const threshold = 84;
+  let start, badge;
+
+  function reset() {
+    start = null;
+    badge?.remove();
+  }
+
+  function move(event) {
+    if (!start) return;
+    const touch = event.touches[0];
+    if (
+      event.touches.length !== 1 ||
+      !event.cancelable ||
+      event.defaultPrevented ||
+      window.scrollY > 0
+    )
+      return reset();
+    const dy = touch.clientY - start.y;
+    const dx = Math.abs(touch.clientX - start.x);
+    if (dy <= dx) return reset();
+    event.preventDefault();
+    if (!badge) {
+      badge = document.createElement("div");
+      badge.setAttribute("role", "status");
+      badge.style.cssText = `
+        position:fixed;z-index:2147483647;pointer-events:none;
+        top:calc(env(safe-area-inset-top, 0px) + 10px);left:50%;
+        padding:9px 16px;border-radius:24px;background:Canvas;color:CanvasText;
+        box-shadow:0 2px 12px #0003;font:600 14px system-ui;white-space:nowrap`;
+    }
+    start.ready = dy >= threshold;
+    const label = start.ready ? "Release to refresh" : "↓ Pull to refresh";
+    if (badge.textContent !== label) badge.textContent = label;
+    badge.style.transform = `translate(-50%, ${Math.min(0, dy / threshold - 1) * 56}px)`;
+    if (!badge.isConnected) document.body.append(badge);
+  }
+
+  document.addEventListener(
+    "touchstart",
+    (event) => {
+      reset();
+      if (
+        event.touches.length !== 1 ||
+        event.defaultPrevented ||
+        window.scrollY > 0 ||
+        (window.visualViewport?.scale ?? 1) > 1
+      )
+        return;
+      // Let controls, drag surfaces and independent scroll areas own their gestures.
+      for (const el of event.composedPath()) {
+        if (el === document.scrollingElement) break;
+        if (!(el instanceof Element)) continue;
+        if (
+          el.isContentEditable ||
+          el.matches("input, textarea, select, dialog, [data-pwa-no-refresh]")
+        )
+          return;
+        const style = getComputedStyle(el);
+        if (
+          style.touchAction === "none" ||
+          style.touchAction === "pan-x" ||
+          (/(auto|scroll)/.test(style.overflowY) &&
+            el.scrollHeight > el.clientHeight)
+        )
+          return;
+      }
+      const touch = event.touches[0];
+      start = { x: touch.clientX, y: touch.clientY, ready: false };
+    },
+    { passive: true },
+  );
+  document.addEventListener("touchmove", move, { passive: false });
+  document.addEventListener("touchcancel", reset);
+  document.addEventListener("touchend", (event) => {
+    const reload =
+      start?.ready && !event.touches.length && !event.defaultPrevented;
+    reset();
+    if (reload) location.reload();
+  });
+  window.addEventListener("pagehide", reset);
+}
+
 async function request(path, body) {
   const response = await fetch(
     "/pwa/" + path,
